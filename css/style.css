@@ -18,6 +18,7 @@
 
 html, body {
   margin: 0;
+  transition: background 0.9s var(--ease), color 0.6s;
   height: 100%;
   overflow: hidden;
   touch-action: none;
@@ -293,3 +294,32 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .bar { left: 24px; right: 24px; }
   .level-title strong { font-size: 20px; }
 }
+
+/* ---------- ปุ่มกลางวัน/กลางคืน ---------- */
+.night-btn .ico-sun { display: none; }
+body.night .night-btn .ico-sun { display: block; }
+body.night .night-btn .ico-moon { display: none; }
+.icon-btn.corner { position: absolute; top: var(--top); right: 14px; }
+
+/* ---------- โหมดกลางคืน ---------- */
+body.night {
+  --ink: #e8ecff;
+  --ink-soft: #a7b0d8;
+  --pink: #f59ab8;
+  --glass: rgba(38, 42, 82, 0.66);
+  --glass-line: rgba(170, 180, 240, 0.22);
+  --shadow: 0 10px 30px rgba(5, 8, 30, 0.45), 0 2px 6px rgba(5, 8, 30, 0.3);
+  background: linear-gradient(180deg, #2b2752 0%, #222647 45%, #1c2140 100%);
+}
+body.night .btn { background: #343a70; }
+body.night .btn.primary { background: linear-gradient(180deg, #f9a3c3, var(--pink-deep)); }
+body.night .title-card { background: rgba(38, 42, 82, 0.6); }
+body.night #select { background: rgba(18, 20, 46, 0.5); }
+body.night .level-card { background: rgba(44, 49, 92, 0.94); }
+body.night .level-card .mini-stars svg { fill: rgba(255, 255, 255, 0.14); }
+body.night .level-card .mini-stars svg.on { fill: var(--gold); }
+body.night .modal { background: rgba(18, 20, 46, 0.35); }
+body.night .modal .card { background: rgba(40, 45, 86, 0.92); }
+body.night #fail { background: none; }
+body.night .stars svg { fill: rgba(255, 255, 255, 0.12); }
+body.night .stars svg.on { fill: var(--gold); }

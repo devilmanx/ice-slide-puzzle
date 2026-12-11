@@ -147,7 +147,8 @@ export function createWorld(canvas) {
   scene.fog = new THREE.Fog(0xece3f6, 20, 50);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9e0f2, 1.6));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xb9e0f2, 1.6);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff3ea, 1.7);
   sun.position.set(-4, 10, 6);
   sun.castShadow = true;
@@ -251,6 +252,10 @@ export function createWorld(canvas) {
 
   let board = null;
   let tileObjs = new Map(); // idx → { group, kind }
+  let crackMats = [];
+  const CRACK_DAY = new THREE.Color(0xcfe9f7);
+  const CRACK_NIGHT = new THREE.Color(0x9cbbe4);
+  let nightK = 0;
   let blockMeshes = []; // ก้อนน้ำแข็ง (userData.idx = ช่องที่อยู่, userData.filled = ถมหลุมแล้ว)
   let gates = []; // { mesh, kind: 'G'|'g' }
   let switches = []; // { button }
@@ -278,6 +283,7 @@ export function createWorld(canvas) {
     levelTrash = [];
     tileObjs = new Map();
     blockMeshes = [];
+    crackMats = [];
     gates = [];
     switches = [];
     animated.length = 0;
@@ -306,7 +312,8 @@ export function createWorld(canvas) {
           const g = new THREE.Group();
           g.position.copy(c);
           const mat = iceMats[0].clone();
-          mat.color.set(0xcfe9f7);
+          mat.color.lerpColors(CRACK_DAY, CRACK_NIGHT, nightK);
+          crackMats.push(mat);
           const tile = new THREE.Mesh(tileGeo, mat);
           tile.position.y = -0.2;
           tile.receiveShadow = true;
@@ -821,8 +828,53 @@ export function createWorld(canvas) {
     renderMs = 0;
   }
 
+  // ---------- โหมดกลางคืน ----------
+  // แต่ละรายการ: สีหรือค่าตัวเลขของกลางวัน → กลางคืน แล้วค่อย ๆ ไล่ระหว่างกัน
+  const lantern = new THREE.PointLight(0xffd59a, 0, 5, 1.4); // ตะเกียงอุ่น ๆ ส่องตามเพนกวิน
+  lantern.position.set(0, 1.4, 0.35);
+  penguin.add(lantern);
+  const col = (c, day, night) => ({ c, day: new THREE.Color(day), night: new THREE.Color(night) });
+  const num = (o, k, day, night) => ({ o, k, day, night });
+  const nightColors = [
+    col(hemi.color, 0xffffff, 0x8f9ee0),
+    col(hemi.groundColor, 0xb9e0f2, 0x1d2848),
+    col(sun.color, 0xfff3ea, 0xbfd0ff),
+    col(scene.fog.color, 0xece3f6, 0x1c2140),
+    col(water.material.color, C.water, 0x1f3b63),
+    col(floes.material.color, C.ice, 0x8fadd6),
+    col(iceMats[0].color, C.ice, 0xa9c4ea),
+    col(iceMats[1].color, C.ice2, 0x9bb8e0),
+    col(rockMat.color, C.rock, 0x8f86bd),
+    col(snowMat.color, C.snow, 0xe4eaff),
+    col(bankMat.color, C.bank, 0xd2ddf6),
+    col(filledColor, 0xd9f1fb, 0xa9c4ea),
+    ...warpMats.map((w, i) => col(w.ringMat.emissive, C.warps[i], C.warps[i])),
+  ];
+  const nightNums = [
+    num(hemi, 'intensity', 1.6, 1.05),
+    num(sun, 'intensity', 1.7, 0.95),
+    num(lantern, 'intensity', 0, 2.6),
+    ...warpMats.map((w) => num(w.ringMat, 'emissiveIntensity', 0.45, 1.1)),
+    num(gateMat, 'emissiveIntensity', 0.18, 0.5),
+    num(switchMat, 'emissiveIntensity', 0.25, 0.7),
+  ];
+  function applyNight(k) {
+    nightK = k;
+    for (const e of nightColors) e.c.lerpColors(e.day, e.night, k);
+    for (const e of nightNums) e.o[e.k] = e.day + (e.night - e.day) * k;
+    for (const m of crackMats) m.color.lerpColors(CRACK_DAY, CRACK_NIGHT, k);
+    for (const m of blockMeshes) if (m.userData.filled) m.material.color.copy(filledColor);
+  }
+  function setNight(on, instant = false) {
+    const to = on ? 1 : 0;
+    if (instant) { applyNight(to); return; }
+    const from = nightK;
+    tween(0.9, (k) => applyNight(from + (to - from) * k), easeInOut);
+  }
+
   return {
     buildLevel,
+    setNight,
     sync,
     playMove,
     nudge,

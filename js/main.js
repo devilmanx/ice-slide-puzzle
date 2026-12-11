@@ -5,13 +5,20 @@ import { initAudio, setMusic, setSfx, sfx } from './audio.js';
 
 // ---------- บันทึกความคืบหน้า ----------
 const SAVE_KEY = 'iceSlide.v1';
-const save = Object.assign({ stars: {}, music: true, sfx: true }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+const save = Object.assign({ stars: {}, music: true, sfx: true, night: false }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
 const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 setMusic(save.music);
 setSfx(save.sfx);
 
 const $ = (s) => document.querySelector(s);
 const world = createWorld($('#scene'));
+
+function applyNight(instant = false) {
+  document.body.classList.toggle('night', save.night);
+  document.querySelector('meta[name="theme-color"]').content = save.night ? '#2b2752' : '#f6e4f0';
+  world.setNight(save.night, instant);
+}
+applyNight(true);
 
 // ---------- สถานะเกม ----------
 let screen = 'title';
@@ -195,6 +202,7 @@ const actions = {
   next: () => (levelIdx < LEVELS.length - 1 ? startLevel(levelIdx + 1) : goSelect()),
   music: () => { save.music = !save.music; setMusic(save.music); persist(); syncToggles(); },
   sfx: () => { save.sfx = !save.sfx; setSfx(save.sfx); persist(); syncToggles(); },
+  night: () => { save.night = !save.night; persist(); applyNight(); },
 };
 
 function syncToggles() {
