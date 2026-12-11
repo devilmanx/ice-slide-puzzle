@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6e4f0" />
+  <title>Ice Slide — เพนกวินไถลหาปลา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="ui">
+    <!-- หน้าแรก -->
+    <section id="title" class="screen active">
+      <div class="title-card">
+        <p class="eyebrow">ICE SLIDE</p>
+        <h1>เพนกวินไถล<br />หาปลา</h1>
+        <p class="tagline">ไถลบนน้ำแข็งให้ถึงปลา ด้วยจำนวนก้าวน้อยที่สุด</p>
+        <button class="btn primary big" data-action="play">เริ่มเล่น</button>
+      </div>
+    </section>
+
+    <!-- เลือกด่าน -->
+    <section id="select" class="screen">
+      <header class="bar">
+        <button class="icon-btn" data-action="title" aria-label="กลับ">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <h2>เลือกด่าน</h2>
+        <div class="pill" id="star-total">★ 0/24</div>
+      </header>
+      <div class="level-grid" id="level-grid"></div>
+    </section>
+
+    <!-- ระหว่างเล่น -->
+    <section id="game" class="screen">
+      <header class="bar">
+        <button class="icon-btn" data-action="select" aria-label="เลือกด่าน">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" /><rect x="4" y="14" width="6" height="6" rx="1.5" /><rect x="14" y="14" width="6" height="6" rx="1.5" /></svg>
+        </button>
+        <div class="level-title">
+          <small id="lv-num">ด่าน 1</small>
+          <strong id="lv-name">—</strong>
+        </div>
+        <div class="pill moves"><span id="moves">0</span><small>/ <span id="par">0</span> ก้าว</small></div>
+      </header>
+      <div class="hint" id="hint"></div>
+      <footer class="controls">
+        <button class="icon-btn" data-action="undo" aria-label="ย้อนกลับ">
+          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
+        </button>
+        <button class="icon-btn" data-action="restart" aria-label="เริ่มใหม่">
+          <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.6" /><path d="M20 4v5h-5" /></svg>
+        </button>
+        <button class="icon-btn toggle" data-action="music" aria-label="เพลง">
+          <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>
+        </button>
+        <button class="icon-btn toggle" data-action="sfx" aria-label="เสียงเอฟเฟกต์">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16.5 8.5a5 5 0 010 7" /><path d="M19 6a8.5 8.5 0 010 12" /></svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ชนะ -->
+    <div class="modal" id="win">
+      <div class="card">
+        <h2 id="win-title">จับปลาได้แล้ว!</h2>
+        <div class="stars" id="win-stars">
+          <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+          <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+          <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+        </div>
+        <p id="win-text"></p>
+        <div class="row">
+          <button class="btn" data-action="restart">เล่นอีกครั้ง</button>
+          <button class="btn primary" data-action="next" id="next-btn">ด่านถัดไป</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ตกน้ำ -->
+    <div class="modal" id="fail">
+      <div class="card small">
+        <h2>ตกน้ำซะแล้ว!</h2>
+        <p>ระวังหลุมน้ำกับน้ำแข็งร้าวนะ</p>
+        <div class="row">
+          <button class="btn" data-action="undo">ย้อนกลับ</button>
+          <button class="btn primary" data-action="restart">เริ่มใหม่</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

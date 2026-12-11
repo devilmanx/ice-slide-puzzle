@@ -1,0 +1,286 @@
+:root {
+  --ink: #3f4d74;
+  --ink-soft: #7682a3;
+  --pink: #f590b4;
+  --pink-deep: #e9709d;
+  --mint: #8fe3c9;
+  --lilac: #c8a8f5;
+  --gold: #ffcf5c;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(255, 255, 255, 0.9);
+  --shadow: 0 10px 30px rgba(92, 102, 160, 0.18), 0 2px 6px rgba(92, 102, 160, 0.1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --top: max(14px, env(safe-area-inset-top));
+  --bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: 'Mali', system-ui, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fbe3ef 0%, #ece3f6 45%, #d3ecf7 100%);
+}
+
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+#ui { position: fixed; inset: 0; pointer-events: none; }
+
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+
+/* ---------- หน้าจอ ---------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease), visibility 0s linear 0.45s;
+}
+.screen.active {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
+}
+.screen.active > * { pointer-events: auto; }
+
+/* ---------- ปุ่ม ---------- */
+.btn {
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s;
+}
+.btn:active { transform: scale(0.95); }
+.btn.primary {
+  color: #fff;
+  background: linear-gradient(180deg, #f9a3c3, var(--pink-deep));
+  box-shadow: 0 8px 20px rgba(233, 112, 157, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.btn.big { font-size: 20px; padding: 16px 44px; }
+
+.icon-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+  transition: transform 0.2s var(--ease), opacity 0.2s;
+}
+.icon-btn:active { transform: scale(0.9); }
+.icon-btn svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-btn.toggle.off { opacity: 0.45; }
+.icon-btn.toggle.off svg { stroke: var(--ink-soft); }
+.icon-btn:disabled { opacity: 0.4; }
+
+.pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- แถบบน ---------- */
+.bar {
+  position: absolute;
+  top: var(--top);
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bar h2 { flex: 1; margin: 0; font-size: 22px; text-align: center; }
+
+.level-title { flex: 1; min-width: 0; text-align: center; line-height: 1.2; }
+.level-title small { display: block; font-size: 12px; color: var(--ink-soft); letter-spacing: 0.04em; }
+.level-title strong { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.moves { display: flex; align-items: baseline; gap: 4px; }
+.moves #moves { font-size: 20px; min-width: 1.1em; text-align: right; display: inline-block; }
+.moves small { color: var(--ink-soft); font-weight: 600; }
+.moves.bump #moves { animation: bump 0.3s var(--ease); }
+@keyframes bump { 40% { transform: scale(1.35); color: var(--pink-deep); } }
+
+/* ---------- หน้าแรก ---------- */
+#title { display: grid; place-items: center; padding: 24px; }
+.title-card {
+  text-align: center;
+  padding: 34px 30px 30px;
+  border-radius: 32px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow);
+  max-width: 360px;
+  animation: float-in 0.9s var(--ease) both;
+}
+.eyebrow { margin: 0; font-weight: 700; letter-spacing: 0.35em; color: var(--pink-deep); font-size: 13px; }
+.title-card h1 { margin: 6px 0 10px; font-size: 40px; line-height: 1.15; }
+.tagline { margin: 0 0 24px; color: var(--ink-soft); }
+@keyframes float-in { from { opacity: 0; transform: translateY(24px) scale(0.96); } }
+
+/* ---------- เลือกด่าน ---------- */
+#select { background: rgba(236, 227, 246, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.level-grid {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 440px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.level-card {
+  aspect-ratio: 0.82;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.25s var(--ease);
+  animation: float-in 0.6s var(--ease) both;
+}
+.level-card:active { transform: scale(0.93); }
+.level-card .num { font-size: 26px; font-weight: 700; }
+.level-card .mini-stars { display: flex; gap: 2px; }
+.level-card .mini-stars svg { width: 15px; height: 15px; fill: rgba(63, 77, 116, 0.15); }
+.level-card .mini-stars svg.on { fill: var(--gold); }
+.level-card.locked { opacity: 0.55; }
+.level-card.locked .num { font-size: 0; }
+.level-card.locked .num::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: var(--ink-soft);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0110 0v3h1a1 1 0 011 1v9a1 1 0 01-1 1H6a1 1 0 01-1-1v-9a1 1 0 011-1zm2 0h6V7a3 3 0 00-6 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0110 0v3h1a1 1 0 011 1v9a1 1 0 01-1 1H6a1 1 0 01-1-1v-9a1 1 0 011-1zm2 0h6V7a3 3 0 00-6 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.level-card.next { box-shadow: var(--shadow), 0 0 0 3px var(--pink); }
+
+/* ---------- คำใบ้ ---------- */
+.hint {
+  position: absolute;
+  top: calc(var(--top) + 64px);
+  left: 50%;
+  width: min(88vw, 400px);
+  transform: translate(-50%, -8px);
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.45;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
+  pointer-events: none !important;
+}
+.hint.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- ปุ่มล่าง ---------- */
+.controls {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+/* ---------- Modal ---------- */
+.modal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(236, 227, 246, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s var(--ease), visibility 0s linear 0.35s;
+}
+.modal.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.35s var(--ease);
+}
+.modal .card {
+  width: min(100%, 340px);
+  padding: 26px 22px 22px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 24px 60px rgba(92, 102, 160, 0.28);
+  text-align: center;
+  transform: scale(0.85) translateY(20px);
+  transition: transform 0.5s var(--ease);
+}
+.modal.show .card { transform: none; }
+.modal h2 { margin: 0 0 8px; font-size: 26px; }
+.modal p { margin: 10px 0 20px; color: var(--ink-soft); }
+.modal .row { display: flex; gap: 10px; justify-content: center; }
+.modal .row .btn { flex: 1; padding: 12px 10px; }
+
+/* ไม่บังเพนกวินตอนตกน้ำ */
+#fail { align-items: end; padding-bottom: calc(var(--bottom) + 76px); background: none; }
+#fail .card.small { padding: 18px; }
+#fail h2 { font-size: 21px; }
+#fail p { margin: 4px 0 14px; font-size: 14px; }
+
+.stars { display: flex; justify-content: center; gap: 6px; margin: 8px 0 0; }
+.stars svg { width: 54px; height: 54px; fill: rgba(63, 77, 116, 0.12); transition: fill 0.2s; }
+.stars svg:nth-child(2) { transform: translateY(-10px); width: 62px; height: 62px; }
+.stars svg.on { fill: var(--gold); animation: star-pop 0.5s var(--ease); filter: drop-shadow(0 4px 8px rgba(255, 190, 60, 0.5)); }
+@keyframes star-pop { 0% { transform: scale(0.2) rotate(-30deg); } 60% { transform: scale(1.25); } }
+.stars svg:nth-child(2).on { animation-name: star-pop-mid; }
+@keyframes star-pop-mid { 0% { transform: translateY(-10px) scale(0.2) rotate(-30deg); } 60% { transform: translateY(-10px) scale(1.25); } 100% { transform: translateY(-10px); } }
+
+@media (min-width: 700px) {
+  .bar { left: 24px; right: 24px; }
+  .level-title strong { font-size: 20px; }
+}

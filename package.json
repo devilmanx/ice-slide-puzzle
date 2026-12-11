@@ -1,0 +1,8 @@
+{
+  "name": "ice-slide-puzzle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "solve": "node tools/solve.mjs"
+  }
+}
