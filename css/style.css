@@ -150,25 +150,33 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 @keyframes float-in { from { opacity: 0; transform: translateY(24px) scale(0.96); } }
 
 /* ---------- เลือกด่าน ---------- */
-#select { background: rgba(236, 227, 246, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+#select { background: rgba(236, 227, 246, 0.5); }
+/* 24 ด่าน = 6 แถว: ให้รายการเลื่อนขึ้นลงได้ใต้แถบหัว */
 .level-grid {
   position: absolute;
+  top: calc(var(--top) + 62px);
+  bottom: 0;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  /* 16 ด่าน = 4 แถว: จำกัดความกว้างตามความสูงจอด้วย จะได้ไม่ล้นจอแนวนอน */
-  width: min(92vw, 440px, calc((100vh - 180px) * 0.82 + 36px));
+  transform: translateX(-50%);
+  width: min(94vw, 440px);
+  padding: 8px 6px calc(var(--bottom) + 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  align-content: start;
   gap: 12px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 28px), transparent);
 }
+.level-grid::-webkit-scrollbar { display: none; }
 .level-card {
   aspect-ratio: 0.82;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.92);
   border: 1px solid var(--glass-line);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;

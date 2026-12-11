@@ -55,7 +55,7 @@ function renderSelect() {
     total += got;
     const b = document.createElement('button');
     b.className = 'level-card' + (isUnlocked(i) ? '' : ' locked') + (i === nextIdx ? ' next' : '');
-    b.style.animationDelay = `${i * 40}ms`;
+    b.style.animationDelay = `${Math.min(i, 12) * 30}ms`;
     b.innerHTML = `<span class="num">${i + 1}</span><span class="mini-stars">${[0, 1, 2]
       .map((k) => STAR_SVG.replace('<svg', `<svg class="${k < got ? 'on' : ''}"`))
       .join('')}</span>`;
@@ -68,6 +68,8 @@ function renderSelect() {
     grid.appendChild(b);
   });
   $('#star-total').textContent = `★ ${total}/${LEVELS.length * 3}`;
+  // เลื่อนไปที่ด่านที่ต้องเล่นต่อ
+  requestAnimationFrame(() => grid.querySelector('.next')?.scrollIntoView({ block: 'center' }));
 }
 
 function goSelect() {
