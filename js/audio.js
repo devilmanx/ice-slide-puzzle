@@ -160,6 +160,21 @@ export const sfx = {
     tone({ freq: f * 1.5, dur: 0.35, vol: 0.06, type: 'triangle' });
   },
 
+  push() {
+    noise({ dur: 0.35, vol: 0.28, type: 'bandpass', freq: 900, to: 400, q: 1.2 });
+    tone({ freq: 180, to: 110, dur: 0.15, vol: 0.25 });
+  },
+
+  switchClick() {
+    tone({ freq: 1200, dur: 0.05, vol: 0.18, type: 'square', filter: 3000 });
+    tone({ t: 0.05, freq: 1600, dur: 0.08, vol: 0.14, type: 'triangle' });
+  },
+
+  gate() {
+    tone({ freq: 220, to: 440, dur: 0.3, vol: 0.12, type: 'triangle' });
+    noise({ dur: 0.3, vol: 0.08, type: 'lowpass', freq: 800 });
+  },
+
   chomp() {
     tone({ freq: 420, to: 260, dur: 0.07, vol: 0.25, type: 'square', filter: 1500 });
     tone({ t: 0.1, freq: 420, to: 260, dur: 0.07, vol: 0.25, type: 'square', filter: 1500 });

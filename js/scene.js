@@ -104,6 +104,13 @@ const TEX = {
       g.stroke();
     }
   }),
+  slot: () => canvasTex(128, (g, s) => {
+    g.strokeStyle = 'rgba(160,130,230,0.85)';
+    g.lineWidth = 7;
+    g.setLineDash([14, 9]);
+    g.lineJoin = 'round';
+    g.strokeRect(10, 10, s - 20, s - 20);
+  }),
   flake: () => canvasTex(64, (g, s) => {
     const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
     grd.addColorStop(0, 'rgba(255,255,255,1)');
@@ -209,6 +216,20 @@ export function createWorld(canvas) {
   const swirlTex = TEX.swirl();
   const bankMat = std(C.bank, { roughness: 1 });
   const arrowMat = new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, depthWrite: false });
+  // ก้อนน้ำแข็ง / สวิตช์ / ประตู
+  const blockGeo = new RoundedBoxGeometry(0.84, 0.7, 0.84, 3, 0.12);
+  const blockColor = new THREE.Color(0x8fd3f7);
+  const filledColor = new THREE.Color(0xd9f1fb);
+  const buttonGeo = new THREE.CylinderGeometry(0.27, 0.3, 0.1, 32);
+  const buttonRimGeo = new THREE.TorusGeometry(0.31, 0.03, 8, 40);
+  const switchMat = new THREE.MeshPhysicalMaterial({ color: 0xffa8c8, roughness: 0.35, clearcoat: 1, emissive: 0xffa8c8, emissiveIntensity: 0.25 });
+  const SWITCH_COLORS = [new THREE.Color(0xffa8c8), new THREE.Color(0x8fe3c9)];
+  const gateGeo = new RoundedBoxGeometry(0.92, 0.56, 0.92, 3, 0.1);
+  const gateMat = new THREE.MeshPhysicalMaterial({ color: 0xb39af0, roughness: 0.3, clearcoat: 1, emissive: 0x9c7fe8, emissiveIntensity: 0.18 });
+  const slotMat = new THREE.MeshBasicMaterial({ map: TEX.slot(), transparent: true, depthWrite: false });
+  for (const m of [switchMat, gateMat]) { m.envMap = envTex; m.envMapIntensity = 0.5; }
+  const GATE_UP = 0.28;
+  const GATE_DOWN = -0.32;
   const ringGeo = new THREE.TorusGeometry(0.33, 0.055, 12, 40);
   const discGeo = new THREE.CircleGeometry(0.3, 32);
   const warpMats = C.warps.map((col) => ({
@@ -230,6 +251,9 @@ export function createWorld(canvas) {
 
   let board = null;
   let tileObjs = new Map(); // idx → { group, kind }
+  let blockMeshes = []; // ก้อนน้ำแข็ง (userData.idx = ช่องที่อยู่, userData.filled = ถมหลุมแล้ว)
+  let gates = []; // { mesh, kind: 'G'|'g' }
+  let switches = []; // { button }
   const animated = []; // ของที่ขยับตลอด (ลูกศร วาร์ป)
   const particles = [];
   const tweens = [];
@@ -253,6 +277,9 @@ export function createWorld(canvas) {
     levelTrash.forEach((x) => x.dispose());
     levelTrash = [];
     tileObjs = new Map();
+    blockMeshes = [];
+    gates = [];
+    switches = [];
     animated.length = 0;
   }
 
@@ -307,6 +334,22 @@ export function createWorld(canvas) {
             const k = 0.6 + rr() * 0.4;
             addStatic(snowMat, capGeo, at(Math.cos(a) * 0.22, 0.05, Math.sin(a) * 0.22), [0, 0, 0], [k, k * 0.8, k]);
           }
+        } else if (t === 'o') {
+          const button = new THREE.Mesh(buttonGeo, switchMat);
+          button.position.set(c.x, 0.05, c.z);
+          const rim = new THREE.Mesh(buttonRimGeo, bankMat);
+          rim.rotation.x = -Math.PI / 2;
+          rim.position.set(c.x, 0.02, c.z);
+          boardGroup.add(button, rim);
+          switches.push({ button, idx });
+        } else if (t === 'G' || t === 'g') {
+          const slot = new THREE.Mesh(decalGeo, slotMat);
+          slot.rotation.x = -Math.PI / 2;
+          slot.position.set(c.x, 0.006, c.z);
+          const gate = new THREE.Mesh(gateGeo, gateMat);
+          gate.position.set(c.x, t === 'G' ? GATE_UP : GATE_DOWN, c.z);
+          boardGroup.add(slot, gate);
+          gates.push({ mesh: gate, kind: t });
         } else if (ARROW_CHAR[t]) {
           const g = new THREE.Group();
           g.position.copy(c);
@@ -361,6 +404,16 @@ export function createWorld(canvas) {
     }
     renderer.shadowMap.needsUpdate = true;
 
+    for (let i = 0; i < b.blocks.length; i++) {
+      const mat = new THREE.MeshPhysicalMaterial({ color: blockColor, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x6fc4f2, emissiveIntensity: 0.18 });
+      mat.envMap = envTex;
+      mat.envMapIntensity = 0.7;
+      const m = new THREE.Mesh(blockGeo, mat);
+      boardGroup.add(m);
+      blockMeshes.push(m);
+      levelTrash.push(mat);
+    }
+
     fish.position.copy(cell(b.fish.x, b.fish.y));
     fitCamera();
   }
@@ -373,6 +426,10 @@ export function createWorld(canvas) {
       o.group.position.y = 0;
       o.group.scale.setScalar(1);
     }
+    // ก้อนน้ำแข็ง: ก้อนที่ยังอยู่ก่อน แล้วตามด้วยก้อนที่ถมหลุมไปแล้ว
+    const spots = [...state.blocks.map((i) => [i, false]), ...state.filled.map((i) => [i, true])];
+    blockMeshes.forEach((m, k) => placeBlock(m, spots[k][0], spots[k][1]));
+    setSwitch(state.sw, true);
     penguin.visible = true;
     penguin.position.copy(cell(state.x, state.y));
     penguin.scale.setScalar(1);
@@ -428,6 +485,58 @@ export function createWorld(canvas) {
     }, easeIn).then(() => { o.group.visible = false; ripple(p, 0xeaf7fd); });
   }
 
+  const idxCell = (i) => cell(i % board.w, Math.floor(i / board.w));
+
+  function placeBlock(m, idx, filledHole) {
+    m.userData.idx = idx;
+    m.userData.filled = filledHole;
+    m.position.copy(idxCell(idx)).setY(filledHole ? -0.35 : 0.35);
+    m.material.color.copy(filledHole ? filledColor : blockColor);
+    m.rotation.set(0, 0, 0);
+  }
+
+  function setSwitch(sw, instant = false) {
+    for (const s of switches) s.button.material.color.copy(SWITCH_COLORS[sw]);
+    switchMat.emissive.copy(SWITCH_COLORS[sw]);
+    for (const g of gates) {
+      const closed = (g.kind === 'G') !== !!sw;
+      const y = closed ? GATE_UP : GATE_DOWN;
+      if (instant) { g.mesh.position.y = y; continue; }
+      const y0 = g.mesh.position.y;
+      tween(0.3, (k) => { g.mesh.position.y = y0 + (y - y0) * k; }, easeInOut);
+    }
+  }
+
+  async function pushBlock(s) {
+    const m = blockMeshes.find((b) => b.userData.idx === s.from && !b.userData.filled);
+    if (!m) return;
+    const body = penguin.userData.body;
+    sfx.push();
+    tween(0.25, (k) => { body.rotation.x = Math.sin(k * Math.PI) * 0.35; }).then(() => { body.rotation.x = 0; });
+    const from = m.position.clone();
+    const to = idxCell(s.to).setY(0.35);
+    const dist = from.distanceTo(to);
+    await tween(0.1 + dist * 0.07, (k) => {
+      m.position.lerpVectors(from, to, k);
+      m.rotation.y = Math.sin(k * Math.PI) * 0.06;
+    }, easeOut);
+    m.userData.idx = s.to;
+    if (s.fill) {
+      sfx.splash();
+      ripple(to);
+      burst(to.clone().setY(0), { n: 14, color: 0xe8f8ff, speed: 1.4, up: 2.6, life: 0.8 });
+      const c0 = m.material.color.clone();
+      await tween(0.4, (k) => {
+        m.position.y = 0.35 - 0.7 * k;
+        m.material.color.lerpColors(c0, filledColor, k);
+      }, easeIn);
+      m.userData.filled = true;
+    } else {
+      sfx.bump();
+      shake = 0.08;
+    }
+  }
+
   // ---------- การเดิน ----------
   function face(dir, instant = false) {
     let target = YAW[dir];
@@ -440,17 +549,18 @@ export function createWorld(canvas) {
 
   async function playMove(res) {
     const steps = res.steps;
-    const moveIdx = steps.map((s, i) => (s.kind === 'crack' || s.kind === 'warpOut' ? -1 : i)).filter((i) => i >= 0);
+    const notMove = { crack: 1, warpOut: 1, push: 1 };
+    const moveIdx = steps.map((s, i) => (notMove[s.kind] ? -1 : i)).filter((i) => i >= 0);
     const first = moveIdx[0];
     const last = moveIdx[moveIdx.length - 1];
     const body = penguin.userData.body;
     face(steps[0].dir);
-    leanTarget = 0.55;
-    sfx.slideStart();
+    if (moveIdx.length) { leanTarget = 0.55; sfx.slideStart(); }
 
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i];
       if (s.kind === 'crack') { breakTile(s.x, s.y); continue; }
+      if (s.kind === 'push') continue; // เล่นหลังหยุดไถล
       if (s.kind === 'warpOut') {
         penguin.position.copy(cell(s.x, s.y));
         burst(penguin.position.clone().setY(0.2), { n: 10, color: 0xf3eaff, speed: 1.2, up: 1.5, life: 0.5 });
@@ -474,6 +584,12 @@ export function createWorld(canvas) {
       } else if (s.kind === 'warpIn') {
         sfx.warp();
         await tween(0.16, (k) => penguin.scale.setScalar(Math.max(0.001, 1 - k)), easeIn);
+      } else if (s.kind === 'switch') {
+        sfx.switchClick();
+        const sb = switches.find((o) => o.idx === s.y * board.w + s.x);
+        if (sb) tween(0.2, (k) => { sb.button.position.y = 0.05 - Math.sin(k * Math.PI) * 0.05; });
+        setSwitch(s.sw);
+        if (gates.length) setTimeout(() => sfx.gate(), 60);
       } else if (s.kind === 'snow') {
         sfx.snow();
         burst(to.clone().setY(0.15), { n: 14, color: 0xffffff, speed: 1.3, up: 1.6, life: 0.6 });
@@ -507,6 +623,8 @@ export function createWorld(canvas) {
         body.rotation.z = Math.sin(k * 14) * 0.3 * (1 - k);
       }, easeIn);
       penguin.visible = false;
+    } else if (lastStep.kind === 'push') {
+      await pushBlock(lastStep);
     } else if (lastStep.kind === 'snow') {
       await squash(body, 0.18);
     } else {
