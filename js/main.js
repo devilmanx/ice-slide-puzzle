@@ -170,7 +170,7 @@ function onWin() {
     ? (moves < par ? `เก่งกว่าเป้าอีก! ใช้แค่ ${moves} ก้าว` : `สมบูรณ์แบบ! ${moves} ก้าว เท่ากับเป้าพอดี`)
     : `ใช้ ${moves} ก้าว — เป้าหมาย ${par} ก้าวเพื่อ 3 ดาว`;
   $('#win-text').textContent = msg;
-  $('#next-btn').textContent = last ? 'กลับหน้าเลือกด่าน' : 'ด่านถัดไป';
+  $('#next-btn').textContent = last ? 'เลือกด่าน' : 'ด่านถัดไป';
 
   const starEls = [...document.querySelectorAll('#win-stars svg')];
   starEls.forEach((s) => s.classList.remove('on'));

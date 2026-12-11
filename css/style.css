@@ -156,7 +156,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(92vw, 440px);
+  /* 16 ด่าน = 4 แถว: จำกัดความกว้างตามความสูงจอด้วย จะได้ไม่ล้นจอแนวนอน */
+  width: min(92vw, 440px, calc((100vh - 180px) * 0.82 + 36px));
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
