@@ -1,6 +1,7 @@
 // โลก 3D ด้วย three.js: กระดานน้ำแข็ง เพนกวิน ปลา หิมะตก และแอนิเมชันการเดิน
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { sfx } from './audio.js';
 import { makePenguin, makeFish } from './characters.js';
@@ -34,6 +35,17 @@ function canvasTex(size, draw) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
+}
+
+// สำเนา geometry ที่ย้าย/หมุน/ย่อขยายแล้ว (ไว้รวมเป็นเมชเดียว)
+function placed(geo, pos, rot = [0, 0, 0], scl = [1, 1, 1]) {
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3(...pos),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
+    new THREE.Vector3(...scl)
+  );
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  return g.applyMatrix4(m);
 }
 
 // ---------- พื้นผิวที่วาดด้วย canvas ----------
@@ -114,9 +126,13 @@ function mulberry(a) {
 // ---------- โลก ----------
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // ความละเอียดเริ่มที่ไม่เกิน 2x แล้วลดลงเองถ้า fps ไม่ถึง (ดู adaptQuality ในลูปหลัก)
+  let pixelRatio = Math.min(window.devicePixelRatio, 2);
+  renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // ของที่สร้างเงา (หิน หิมะ ขอบ) ไม่ขยับ → คำนวณเงาเฉพาะตอนสร้างด่าน
+  renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -144,24 +160,20 @@ export function createWorld(canvas) {
   water.receiveShadow = true;
   scene.add(water);
 
-  // แผ่นน้ำแข็งลอยรอบ ๆ
-  const floes = [];
+  // แผ่นน้ำแข็งลอยรอบ ๆ — รวมเป็นเมชเดียว (วาดครั้งเดียว)
   const floeGeo = new RoundedBoxGeometry(1, 0.3, 1, 2, 0.1);
-  const floeMat = std(C.ice, { roughness: 0.3 });
   const rnd = mulberry(42);
+  const floeParts = [];
   for (let i = 0; i < 22; i++) {
-    const m = new THREE.Mesh(floeGeo, floeMat);
     const a = rnd() * Math.PI * 2;
     const r = 8 + rnd() * 14;
-    m.position.set(Math.cos(a) * r, -0.28, Math.sin(a) * r);
     const s = 0.5 + rnd() * 1.6;
-    m.scale.set(s, 1, s * (0.6 + rnd() * 0.6));
-    m.rotation.y = rnd() * Math.PI;
-    m.userData.phase = rnd() * 10;
-    m.receiveShadow = true;
-    scene.add(m);
-    floes.push(m);
+    floeParts.push(placed(floeGeo, [Math.cos(a) * r, 0, Math.sin(a) * r], [0, rnd() * Math.PI, 0], [s, 1, s * (0.6 + rnd() * 0.6)]));
   }
+  const floes = new THREE.Mesh(mergeGeometries(floeParts), std(C.ice, { roughness: 0.3 }));
+  floeParts.forEach((g) => g.dispose());
+  floes.position.y = -0.28;
+  scene.add(floes);
 
   // หิมะตก
   const SNOW_N = 450;
@@ -196,6 +208,13 @@ export function createWorld(canvas) {
   const crackTex = TEX.crack();
   const swirlTex = TEX.swirl();
   const bankMat = std(C.bank, { roughness: 1 });
+  const arrowMat = new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, depthWrite: false });
+  const ringGeo = new THREE.TorusGeometry(0.33, 0.055, 12, 40);
+  const discGeo = new THREE.CircleGeometry(0.3, 32);
+  const warpMats = C.warps.map((col) => ({
+    ringMat: std(col, { emissive: col, emissiveIntensity: 0.45, roughness: 0.3 }),
+    discMat: new THREE.MeshBasicMaterial({ map: swirlTex, color: col, transparent: true, depthWrite: false }),
+  }));
 
   const penguin = makePenguin();
   const fish = makeFish();
@@ -203,9 +222,11 @@ export function createWorld(canvas) {
   for (const ch of [penguin, fish]) {
     ch.traverse((o) => {
       if (o.material && o.material.isMeshStandardMaterial) { o.material.envMap = envTex; o.material.envMapIntensity = 0.55; }
+      o.castShadow = false; // เงาแบบคำนวณครั้งเดียว — ตัวละครใช้เงานุ่มใต้ตัวแทน
     });
   }
   scene.add(penguin, fish);
+  const flippers = { flipL: penguin.getObjectByName('flipL'), flipR: penguin.getObjectByName('flipR') };
 
   let board = null;
   let tileObjs = new Map(); // idx → { group, kind }
@@ -226,8 +247,11 @@ export function createWorld(canvas) {
     return new Promise((res) => tweens.push({ t: 0, dur, fn, ease, res }));
   }
 
+  let levelTrash = []; // geometry/material ที่สร้างเฉพาะด่าน — ทิ้งตอนเปลี่ยนด่าน
   function clearBoard() {
     for (const c of [...boardGroup.children]) boardGroup.remove(c);
+    levelTrash.forEach((x) => x.dispose());
+    levelTrash = [];
     tileObjs = new Map();
     animated.length = 0;
   }
@@ -236,81 +260,82 @@ export function createWorld(canvas) {
     board = b;
     clearBoard();
     const rr = mulberry(b.w * 31 + b.h * 7 + b.tiles.join('').length);
+    // ของที่ไม่ขยับ รวมเป็นเมชเดียวต่อวัสดุ → วาดไม่กี่ครั้งต่อเฟรมแทนหลายร้อยครั้ง
+    const statics = new Map();
+    const addStatic = (mat, geo, pos, rot, scl) => {
+      if (!statics.has(mat)) statics.set(mat, []);
+      statics.get(mat).push(placed(geo, pos, rot, scl));
+    };
     for (let y = 0; y < b.h; y++) {
       for (let x = 0; x < b.w; x++) {
         const idx = y * b.w + x;
         const t = b.tiles[idx];
         if (t === 'W') continue;
-        const g = new THREE.Group();
-        g.position.copy(cell(x, y));
-        const tile = new THREE.Mesh(tileGeo, t === 'C' ? iceMats[0].clone() : iceMats[(x + y) % 2]);
-        tile.position.y = -0.2;
-        tile.receiveShadow = true;
-        g.add(tile);
+        const c = cell(x, y);
+        const at = (dx, dy, dz) => [c.x + dx, dy, c.z + dz];
 
-        if (t === '#') {
-          const r = new THREE.Mesh(rockGeo, rockMat);
-          r.position.y = 0.2;
-          r.rotation.set(rr() * 3, rr() * 3, rr() * 3);
-          r.scale.set(1, 0.85 + rr() * 0.3, 1);
-          r.castShadow = true;
-          r.receiveShadow = true;
-          const cap = new THREE.Mesh(capGeo, snowMat);
-          cap.position.y = 0.43;
-          cap.scale.set(1, 0.5, 1);
-          cap.castShadow = true;
-          g.add(r, cap);
-        } else if (t === 'S') {
-          const m = new THREE.Mesh(moundGeo, snowMat);
-          m.scale.set(1, 0.42, 1);
-          m.castShadow = true;
-          m.receiveShadow = true;
-          g.add(m);
-          for (let i = 0; i < 3; i++) {
-            const lump = new THREE.Mesh(capGeo, snowMat);
-            const a = rr() * Math.PI * 2;
-            lump.position.set(Math.cos(a) * 0.22, 0.05, Math.sin(a) * 0.22);
-            lump.scale.setScalar(0.6 + rr() * 0.4);
-            lump.scale.y *= 0.8;
-            g.add(lump);
-          }
-        } else if (t === 'C') {
-          const d = new THREE.Mesh(decalGeo, new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false }));
+        if (t === 'C') {
+          // น้ำแข็งร้าวแยกชิ้นไว้ เพราะต้องแตกได้
+          const g = new THREE.Group();
+          g.position.copy(c);
+          const mat = iceMats[0].clone();
+          mat.color.set(0xcfe9f7);
+          const tile = new THREE.Mesh(tileGeo, mat);
+          tile.position.y = -0.2;
+          tile.receiveShadow = true;
+          const dmat = new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false });
+          const d = new THREE.Mesh(decalGeo, dmat);
           d.rotation.x = -Math.PI / 2;
           d.rotation.z = rr() * Math.PI * 2;
           d.position.y = 0.004;
-          g.add(d);
-          tile.material.color.set(0xcfe9f7);
+          g.add(tile, d);
+          levelTrash.push(mat, dmat);
+          boardGroup.add(g);
+          tileObjs.set(idx, { group: g, kind: t });
+          continue;
+        }
+
+        addStatic(iceMats[(x + y) % 2], tileGeo, at(0, -0.2, 0));
+
+        if (t === '#') {
+          addStatic(rockMat, rockGeo, at(0, 0.2, 0), [rr() * 3, rr() * 3, rr() * 3], [1, 0.85 + rr() * 0.3, 1]);
+          addStatic(snowMat, capGeo, at(0, 0.43, 0), [0, 0, 0], [1, 0.5, 1]);
+        } else if (t === 'S') {
+          addStatic(snowMat, moundGeo, at(0, 0, 0), [0, 0, 0], [1, 0.42, 1]);
+          for (let i = 0; i < 3; i++) {
+            const a = rr() * Math.PI * 2;
+            const k = 0.6 + rr() * 0.4;
+            addStatic(snowMat, capGeo, at(Math.cos(a) * 0.22, 0.05, Math.sin(a) * 0.22), [0, 0, 0], [k, k * 0.8, k]);
+          }
         } else if (ARROW_CHAR[t]) {
+          const g = new THREE.Group();
+          g.position.copy(c);
           const holder = new THREE.Group();
           holder.rotation.y = ARROW_ANGLE[ARROW_CHAR[t]];
-          const d = new THREE.Mesh(decalGeo, new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, depthWrite: false }));
+          const d = new THREE.Mesh(decalGeo, arrowMat);
           d.rotation.x = -Math.PI / 2;
           d.position.y = 0.005;
           d.scale.setScalar(0.8);
           holder.add(d);
           g.add(holder);
+          boardGroup.add(g);
+          tileObjs.set(idx, { group: g, kind: t });
           animated.push({ kind: 'arrow', obj: d, phase: x + y });
         } else if (/[1-9]/.test(t)) {
-          const col = C.warps[(+t - 1) % C.warps.length];
-          const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(0.33, 0.055, 12, 40),
-            std(col, { emissive: col, emissiveIntensity: 0.45, roughness: 0.3 })
-          );
+          const g = new THREE.Group();
+          g.position.copy(c);
+          const { ringMat, discMat } = warpMats[(+t - 1) % warpMats.length];
+          const ring = new THREE.Mesh(ringGeo, ringMat);
           ring.rotation.x = -Math.PI / 2;
           ring.position.y = 0.06;
-          ring.castShadow = true;
-          const disc = new THREE.Mesh(
-            new THREE.CircleGeometry(0.3, 32),
-            new THREE.MeshBasicMaterial({ map: swirlTex, color: col, transparent: true, depthWrite: false })
-          );
+          const disc = new THREE.Mesh(discGeo, discMat);
           disc.rotation.x = -Math.PI / 2;
           disc.position.y = 0.01;
           g.add(ring, disc);
+          boardGroup.add(g);
+          tileObjs.set(idx, { group: g, kind: t });
           animated.push({ kind: 'warp', obj: disc, ring, phase: +t });
         }
-        boardGroup.add(g);
-        tileObjs.set(idx, { group: g, tile, kind: t });
       }
     }
 
@@ -322,13 +347,19 @@ export function createWorld(canvas) {
     for (const [geo, x, z] of [
       [sideX, 0, -bh / 2 + 0.15], [sideX, 0, bh / 2 - 0.15],
       [sideZ, -bw / 2 + 0.15, 0], [sideZ, bw / 2 - 0.15, 0],
-    ]) {
-      const m = new THREE.Mesh(geo, bankMat);
-      m.position.set(x, -0.06, z);
-      m.castShadow = true;
+    ]) addStatic(bankMat, geo, [x, -0.06, z]);
+    sideX.dispose();
+    sideZ.dispose();
+
+    for (const [mat, parts] of statics) {
+      const m = new THREE.Mesh(mergeGeometries(parts), mat);
+      parts.forEach((g) => g.dispose());
       m.receiveShadow = true;
+      m.castShadow = mat !== iceMats[0] && mat !== iceMats[1];
       boardGroup.add(m);
+      levelTrash.push(m.geometry);
     }
+    renderer.shadowMap.needsUpdate = true;
 
     fish.position.copy(cell(b.fish.x, b.fish.y));
     fitCamera();
@@ -578,8 +609,7 @@ export function createWorld(canvas) {
     const body = penguin.userData.body;
     body.rotation.x += (leanTarget - body.rotation.x) * Math.min(1, dt * 12);
     idleT += dt;
-    const flipL = body.getObjectByName('flipL');
-    const flipR = body.getObjectByName('flipR');
+    const { flipL, flipR } = flippers;
     const flap = leanTarget > 0 ? 0.9 : 0.35 + Math.sin(idleT * 2.2) * 0.06;
     flipL.rotation.z += (-flap - flipL.rotation.z) * Math.min(1, dt * 10);
     flipR.rotation.z += (flap - flipR.rotation.z) * Math.min(1, dt * 10);
@@ -602,10 +632,7 @@ export function createWorld(canvas) {
       }
     }
 
-    for (const f of floes) {
-      f.position.y = -0.3 + Math.sin(t * 0.8 + f.userData.phase) * 0.04;
-      f.rotation.y += dt * 0.02;
-    }
+    floes.position.y = -0.29 + Math.sin(t * 0.8) * 0.015;
 
     const pos = snowGeo.attributes.position.array;
     for (let i = 0; i < SNOW_N; i++) {
@@ -634,10 +661,47 @@ export function createWorld(canvas) {
       camera.position.y += (Math.random() - 0.5) * shake * 0.5;
     }
 
+    const cpu0 = performance.now();
     renderer.render(scene, camera);
+    adaptQuality(cpu0);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // ---------- ปรับคุณภาพอัตโนมัติ + ตัววัด fps (เปิดด้วย ?fps ท้าย URL) ----------
+  const fpsBox = /[?&]fps\b/.test(location.search) ? document.createElement('div') : null;
+  if (fpsBox) {
+    fpsBox.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;padding:6px 9px;border-radius:10px;' +
+      'background:rgba(30,35,60,.75);color:#fff;font:12px/1.35 monospace;pointer-events:none;white-space:pre';
+    document.body.appendChild(fpsBox);
+  }
+  let winStart = performance.now();
+  let winFrames = 0;
+  let renderMs = 0;
+  let warmup = 3; // วินาทีแรกมีการคอมไพล์ shader — ยังไม่นับ
+  function adaptQuality(cpu0) {
+    const now = performance.now();
+    renderMs += now - cpu0;
+    winFrames++;
+    const span = now - winStart;
+    if (span < 1000) return;
+    const fps = (winFrames * 1000) / span;
+    if (fpsBox) {
+      fpsBox.textContent = `${fps.toFixed(0)} fps\nrender ${(renderMs / winFrames).toFixed(1)} ms\n` +
+        `calls ${renderer.info.render.calls}  dpr ${pixelRatio.toFixed(2)}`;
+    }
+    if (warmup > 0) warmup--;
+    else if (fps < 50 && pixelRatio > 1 && !document.hidden) {
+      // ลดความละเอียดทีละขั้นจนกว่าจะลื่น (ไม่ปรับกลับขึ้น เพื่อไม่ให้แกว่ง)
+      pixelRatio = Math.max(1, pixelRatio - 0.25);
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      warmup = 1;
+    }
+    winStart = now;
+    winFrames = 0;
+    renderMs = 0;
+  }
 
   return {
     buildLevel,
