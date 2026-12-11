@@ -33,7 +33,8 @@ python -m http.server 5173
 index.html          หน้าเว็บ + UI
 css/style.css       สไตล์
 js/main.js          หน้าจอ สถานะเกม การควบคุม บันทึกความคืบหน้า
-js/scene.js         ฉาก 3D (three.js) ตัวละคร แอนิเมชัน เอฟเฟกต์
+js/scene.js         ฉาก 3D (three.js) แอนิเมชัน เอฟเฟกต์
+js/characters.js    โมเดลเพนกวินและปลา (ปั้นด้วยโค้ด ไม่มีไฟล์โมเดล)
 js/logic.js         กติกาการไถล + ตัวแก้ปริศนา (BFS) — ไม่มีโค้ดวาดภาพ
 js/levels.js        แผนที่ด่าน (เขียนเป็นตัวอักษร)
 js/audio.js         เสียงเอฟเฟกต์ + เพลง lo-fi สร้างด้วย Web Audio ล้วน ๆ

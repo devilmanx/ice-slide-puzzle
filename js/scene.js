@@ -1,7 +1,9 @@
 // โลก 3D ด้วย three.js: กระดานน้ำแข็ง เพนกวิน ปลา หิมะตก และแอนิเมชันการเดิน
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { sfx } from './audio.js';
+import { makePenguin, makeFish } from './characters.js';
 
 const C = {
   ice: 0xe6f6fc,
@@ -10,13 +12,6 @@ const C = {
   rock: 0xc9bfe3,
   water: 0x9fd8ee,
   snow: 0xffffff,
-  navy: 0x3f4d74,
-  belly: 0xfffaf5,
-  beak: 0xffb35c,
-  scarf: 0x8fe3c9,
-  cheek: 0xffa8c5,
-  fish: 0xff9d85,
-  fishFin: 0xffc36b,
   warps: [0x8fe3c9, 0xc8a8f5, 0xffb3cf],
 };
 const YAW = { down: 0, right: Math.PI / 2, left: -Math.PI / 2, up: Math.PI };
@@ -116,81 +111,6 @@ function mulberry(a) {
   };
 }
 
-// ---------- ตัวละคร ----------
-function makePenguin() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const model = new THREE.Group(); // ตัวโมเดลจริง ขยายให้เด่นขึ้นนิดหน่อย
-  model.scale.setScalar(1.15);
-  body.add(model);
-  const navy = std(C.navy, { roughness: 0.5 });
-  const white = std(C.belly, { roughness: 0.7 });
-  const orange = std(C.beak, { roughness: 0.5 });
-  const add = (geo, mat, pos, scale = [1, 1, 1], rot = [0, 0, 0]) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(...pos);
-    m.scale.set(...scale);
-    m.rotation.set(...rot);
-    m.castShadow = true;
-    model.add(m);
-    return m;
-  };
-  const sph = (r) => new THREE.SphereGeometry(r, 24, 18);
-
-  add(sph(0.3), navy, [0, 0.36, 0], [1, 1.15, 0.95]);
-  add(sph(0.25), white, [0, 0.32, 0.12], [0.88, 1.0, 0.62]);
-  add(sph(0.23), navy, [0, 0.7, 0]);
-  add(sph(0.18), white, [0, 0.69, 0.1], [1.0, 0.82, 0.62]);
-  for (const s of [-1, 1]) {
-    add(sph(0.036), std(0x1d2235, { roughness: 0.2 }), [s * 0.075, 0.73, 0.21]);
-    add(sph(0.012), std(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.5 }), [s * 0.075 + 0.012, 0.745, 0.243]);
-    add(sph(0.035), std(C.cheek, { roughness: 0.9 }), [s * 0.125, 0.665, 0.18], [1, 0.6, 0.4]);
-    add(sph(0.1), navy, [s * 0.29, 0.36, 0], [0.32, 1, 0.6], [0, 0, s * 0.35]).name = s < 0 ? 'flipL' : 'flipR';
-    add(sph(0.07), orange, [s * 0.11, 0.025, 0.08], [1.2, 0.4, 1.6]);
-  }
-  add(new THREE.ConeGeometry(0.055, 0.13, 12), orange, [0, 0.665, 0.29], [1, 1, 0.8], [Math.PI / 2, 0, 0]);
-  const scarfMat = std(C.scarf, { roughness: 0.8 });
-  add(new THREE.TorusGeometry(0.2, 0.055, 10, 24), scarfMat, [0, 0.54, 0], [1, 1, 0.95], [Math.PI / 2, 0, 0]);
-  add(new RoundedBoxGeometry(0.09, 0.2, 0.04, 2, 0.02), scarfMat, [0.1, 0.43, 0.2], [1, 1, 1], [0.2, 0, 0.25]);
-
-  root.userData.body = body;
-  return root;
-}
-
-function makeFish() {
-  const g = new THREE.Group();
-  const inner = new THREE.Group();
-  g.add(inner);
-  const mat = std(C.fish, { roughness: 0.35, emissive: C.fish, emissiveIntensity: 0.12 });
-  const fin = std(C.fishFin, { roughness: 0.4 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), mat);
-  body.scale.set(1.45, 0.85, 0.55);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.18, 4), fin);
-  tail.rotation.z = Math.PI / 2;
-  tail.position.x = -0.28;
-  tail.scale.set(1, 1, 0.35);
-  const top = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 4), fin);
-  top.position.set(0.02, 0.15, 0);
-  top.scale.set(1, 1, 0.35);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), std(0x1d2235, { roughness: 0.2 }));
-  eye.position.set(0.15, 0.04, 0.075);
-  const eye2 = eye.clone();
-  eye2.position.z = -0.075;
-  for (const m of [body, tail, top]) m.castShadow = true;
-  inner.add(body, tail, top, eye, eye2);
-  // แสงวิบวับใต้ปลา
-  const glow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.38, 32),
-    new THREE.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 0.55, depthWrite: false })
-  );
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.y = 0.01;
-  g.add(glow);
-  g.userData = { inner, glow };
-  return g;
-}
-
 // ---------- โลก ----------
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -199,6 +119,8 @@ export function createWorld(canvas) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; // แสงสะท้อนเฉพาะตัวละคร
   scene.fog = new THREE.Fog(0xece3f6, 20, 50);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
 
@@ -277,7 +199,12 @@ export function createWorld(canvas) {
 
   const penguin = makePenguin();
   const fish = makeFish();
-  fish.userData.inner.scale.setScalar(1.35);
+  fish.userData.inner.scale.setScalar(1.3);
+  for (const ch of [penguin, fish]) {
+    ch.traverse((o) => {
+      if (o.material && o.material.isMeshStandardMaterial) { o.material.envMap = envTex; o.material.envMapIntensity = 0.55; }
+    });
+  }
   scene.add(penguin, fish);
 
   let board = null;
@@ -659,8 +586,9 @@ export function createWorld(canvas) {
 
     // ปลา
     fish.userData.inner.position.y = 0.38 + Math.sin(t * 2.4) * 0.07;
-    fish.userData.inner.rotation.y = t * 1.3;
-    fish.userData.inner.rotation.z = Math.sin(t * 5) * 0.15;
+    fish.userData.inner.rotation.y = t * 0.9;
+    fish.userData.update(dt, t);
+    penguin.userData.update(dt, t, leanTarget > 0);
     fish.userData.glow.material.opacity = 0.4 + Math.sin(t * 3) * 0.15;
 
     for (const a of animated) {
